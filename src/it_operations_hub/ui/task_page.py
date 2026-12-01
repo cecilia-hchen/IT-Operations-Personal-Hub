@@ -1,15 +1,21 @@
+from PySide6.QtCore import QDate
 
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QHBoxLayout,
+    QFormLayout,
     QLabel,
     QLineEdit,
+    QTextEdit,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QMessageBox,
     QHeaderView,
+    QComboBox,
+    QDateEdit,
+    QCheckBox,
 )
 
 from it_operations_hub.services.task_service import (
@@ -26,6 +32,7 @@ class TaskPage(QWidget):
 
         layout = QVBoxLayout(self)
 
+        # Page title
         title = QLabel("Task Manager")
         title.setStyleSheet(
             "font-size: 24px; font-weight: bold;"
@@ -33,33 +40,87 @@ class TaskPage(QWidget):
         layout.addWidget(title)
 
         # Task creation form
-        form = QHBoxLayout()
+        form = QFormLayout()
 
         self.title_input = QLineEdit()
         self.title_input.setPlaceholderText("Enter task title")
 
+        self.description_input = QTextEdit()
+        self.description_input.setPlaceholderText(
+            "Enter task description (optional)"
+        )
+        self.description_input.setMaximumHeight(80)
+
+        self.priority_input = QComboBox()
+        self.priority_input.addItems(
+            ["Low", "Medium", "High"]
+        )
+        self.priority_input.setCurrentText("Medium")
+
+        self.due_date_checkbox = QCheckBox("Set due date")
+
+        self.due_date_input = QDateEdit()
+        self.due_date_input.setCalendarPopup(True)
+        self.due_date_input.setDate(QDate.currentDate())
+        self.due_date_input.setDisplayFormat("yyyy-MM-dd")
+        self.due_date_input.setEnabled(False)
+
+        self.due_date_checkbox.toggled.connect(
+            self.due_date_input.setEnabled
+        )
+
+        date_layout = QHBoxLayout()
+        date_layout.addWidget(self.due_date_checkbox)
+        date_layout.addWidget(self.due_date_input)
+
+        form.addRow("Title:", self.title_input)
+        form.addRow("Description:", self.description_input)
+        form.addRow("Priority:", self.priority_input)
+        form.addRow("Due Date:", date_layout)
+
+        layout.addLayout(form)
+
         add_button = QPushButton("Add Task")
         add_button.clicked.connect(self.add_task)
-
-        form.addWidget(self.title_input)
-        form.addWidget(add_button)
-        layout.addLayout(form)
+        layout.addWidget(add_button)
 
         # Task table
         self.table = QTableWidget()
-        self.table.setColumnCount(4)
+        self.table.setColumnCount(6)
+
         self.table.setHorizontalHeaderLabels(
-            ["ID", "Title", "Priority", "Status"]
+            [
+                "ID",
+                "Title",
+                "Description",
+                "Priority",
+                "Status",
+                "Due Date",
+            ]
         )
+
         self.table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch
         )
+
+        self.table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.ResizeToContents
+        )
+
         self.table.setSelectionBehavior(
             QTableWidget.SelectionBehavior.SelectRows
         )
+
+        self.table.setSelectionMode(
+            QTableWidget.SelectionMode.SingleSelection
+        )
+
         self.table.setEditTriggers(
             QTableWidget.EditTrigger.NoEditTriggers
         )
+
+        self.table.verticalHeader().setVisible(False)
+        self.table.setAlternatingRowColors(True)
 
         layout.addWidget(self.table)
 
@@ -74,52 +135,84 @@ class TaskPage(QWidget):
 
         actions.addWidget(complete_button)
         actions.addWidget(delete_button)
+
         layout.addLayout(actions)
 
         self.load_tasks()
 
     def load_tasks(self):
         tasks = get_all_tasks()
+
         self.table.setRowCount(len(tasks))
 
         for row, task in enumerate(tasks):
             values = [
                 task["id"],
                 task["title"],
+                task["description"] or "",
                 task["priority"],
                 task["status"],
+                task["due_date"] or "",
             ]
 
             for column, value in enumerate(values):
-                self.table.setItem(
-                    row,
-                    column,
-                    QTableWidgetItem(str(value)),
-                )
+                item = QTableWidgetItem(str(value))
+                item.setToolTip(str(value))
+                self.table.setItem(row, column, item)
 
     def add_task(self):
         title = self.title_input.text().strip()
 
+        description = (
+            self.description_input.toPlainText().strip()
+        )
+
+        priority = self.priority_input.currentText()
+
+        due_date = None
+
+        if self.due_date_checkbox.isChecked():
+            due_date = self.due_date_input.date().toString(
+                "yyyy-MM-dd"
+            )
+
         if not title:
             QMessageBox.warning(
-                self, "Validation", "Please enter a task title."
+                self,
+                "Validation",
+                "Please enter a task title.",
             )
             return
 
-        create_task(title)
+        create_task(
+            title=title,
+            description=description,
+            priority=priority,
+            due_date=due_date,
+        )
+
+        # Reset the form
         self.title_input.clear()
+        self.description_input.clear()
+        self.priority_input.setCurrentText("Medium")
+        self.due_date_checkbox.setChecked(False)
+        self.due_date_input.setDate(QDate.currentDate())
+
         self.load_tasks()
 
     def get_selected_task_id(self):
         row = self.table.currentRow()
 
-        if row < 0:
+        if row < 0 or not self.table.selectedItems():
             QMessageBox.warning(
-                self, "Selection", "Please select a task."
+                self,
+                "Selection",
+                "Please select a task.",
             )
             return None
 
         item = self.table.item(row, 0)
+
         return int(item.text())
 
     def complete_task(self):
@@ -129,6 +222,7 @@ class TaskPage(QWidget):
             return
 
         update_task_status(task_id, "Completed")
+
         self.load_tasks()
 
     def remove_task(self):
@@ -143,6 +237,7 @@ class TaskPage(QWidget):
             "Are you sure you want to delete this task?",
             QMessageBox.StandardButton.Yes
             | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
         )
 
         if answer == QMessageBox.StandardButton.Yes:
