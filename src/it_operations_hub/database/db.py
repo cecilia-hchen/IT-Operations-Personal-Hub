@@ -19,7 +19,10 @@ def get_connection():
 
 def initialize_database():
     """Create the application's tables if they do not exist."""
+
     with get_connection() as connection:
+
+        # Task management table
         connection.execute("""
             CREATE TABLE IF NOT EXISTS tasks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -29,6 +32,18 @@ def initialize_database():
                 status TEXT NOT NULL DEFAULT 'Open',
                 due_date TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        # Knowledge base table
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS knowledge_articles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                category TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
 
