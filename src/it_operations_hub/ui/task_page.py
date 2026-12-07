@@ -25,6 +25,21 @@ from it_operations_hub.services.task_service import (
     delete_task,
 )
 
+from it_operations_hub.services.reminder_service import (
+    get_deadline_status,
+    get_task_summary,
+)
+
+from PySide6.QtGui import QColor
+
+DEADLINE_COLORS = {
+    "Overdue": "#EF5350",
+    "Due Today": "#FFA726",
+    "Upcoming": "#FFD54F",
+    "Scheduled": "#90CAF9",
+    "Completed": "#66BB6A",
+    "No Deadline": "#BDBDBD",
+}
 
 class TaskPage(QWidget):
     def __init__(self):
@@ -38,6 +53,42 @@ class TaskPage(QWidget):
             "font-size: 24px; font-weight: bold;"
         )
         layout.addWidget(title)
+
+                # Dashboard
+        dashboard_layout = QHBoxLayout()
+
+        self.summary_labels = {}
+
+        dashboard_items = [
+            ("total", "Total Tasks", "#BDBDBD"),
+            ("open", "Open", "#90CAF9"),
+            ("completed", "Completed", "#66BB6A"),
+            ("overdue", "Overdue", "#EF5350"),
+            ("due_today", "Due Today", "#FFA726"),
+            ("upcoming", "Upcoming", "#FFD54F"),
+        ]
+
+        for key, name, color in dashboard_items:
+
+            label = QLabel(f"{name}\n0")
+
+            label.setStyleSheet(
+                f"""
+                QLabel {{
+                    background-color: #252525;
+                    color: {color};
+                    font-size: 18px;
+                    font-weight: bold;
+                    padding: 15px;
+                    border-radius: 8px;
+                }}
+                """
+            )
+
+            self.summary_labels[key] = label
+            dashboard_layout.addWidget(label)
+
+        layout.addLayout(dashboard_layout)
 
         # Task creation form
         form = QFormLayout()
@@ -86,7 +137,7 @@ class TaskPage(QWidget):
 
         # Task table
         self.table = QTableWidget()
-        self.table.setColumnCount(6)
+        self.table.setColumnCount(7)
 
         self.table.setHorizontalHeaderLabels(
             [
@@ -96,6 +147,7 @@ class TaskPage(QWidget):
                 "Priority",
                 "Status",
                 "Due Date",
+                "Deadline Status",
             ]
         )
 
@@ -142,10 +194,12 @@ class TaskPage(QWidget):
 
     def load_tasks(self):
         tasks = get_all_tasks()
-
         self.table.setRowCount(len(tasks))
 
         for row, task in enumerate(tasks):
+
+            deadline_status = get_deadline_status(task)
+
             values = [
                 task["id"],
                 task["title"],
@@ -153,12 +207,41 @@ class TaskPage(QWidget):
                 task["priority"],
                 task["status"],
                 task["due_date"] or "",
+                deadline_status,
             ]
 
             for column, value in enumerate(values):
+
                 item = QTableWidgetItem(str(value))
-                item.setToolTip(str(value))
+
+                if column == 6:
+                    color = DEADLINE_COLORS.get(
+                        deadline_status, "#BDBDBD"
+                    )
+                    item.setForeground(QColor(color))
+
                 self.table.setItem(row, column, item)
+                
+        self.update_dashboard(tasks)
+
+    def update_dashboard(self, tasks):
+
+        summary = get_task_summary(tasks)
+
+        names = {
+            "total": "Total Tasks",
+            "open": "Open",
+            "completed": "Completed",
+            "overdue": "Overdue",
+            "due_today": "Due Today",
+            "upcoming": "Upcoming",
+        }
+
+        for key, label in self.summary_labels.items():
+
+            label.setText(
+                f"{names[key]}\n{summary[key]}"
+            )
 
     def add_task(self):
         title = self.title_input.text().strip()
