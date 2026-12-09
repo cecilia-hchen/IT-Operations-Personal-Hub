@@ -18,6 +18,9 @@ from it_operations_hub.database.db import (
 from it_operations_hub.ui.task_page import TaskPage
 from it_operations_hub.ui.knowledge_page import KnowledgePage
 
+# Day 5: Import Asset Management page
+from it_operations_hub.ui.asset_page import AssetPage
+
 
 class MainWindow(QMainWindow):
 
@@ -28,7 +31,8 @@ class MainWindow(QMainWindow):
             "IT Operations Personal Hub"
         )
 
-        self.resize(1100, 700)
+        # Day 5: Increase window size
+        self.resize(1280, 850)
 
         # Main container
         central_widget = QWidget()
@@ -58,11 +62,19 @@ class MainWindow(QMainWindow):
             "Knowledge Base"
         )
 
+        # Day 5: Asset Management navigation button
+        self.asset_button = QPushButton(
+            "Asset Management"
+        )
+
         sidebar_layout.addWidget(self.task_button)
 
         sidebar_layout.addWidget(
             self.knowledge_button
         )
+
+        # Day 5: Add button to sidebar
+        sidebar_layout.addWidget(self.asset_button)
 
         sidebar_layout.addStretch()
 
@@ -73,9 +85,15 @@ class MainWindow(QMainWindow):
 
         self.knowledge_page = KnowledgePage()
 
+        # Day 5: Initialize Asset Management page
+        self.asset_page = AssetPage()
+
         self.pages.addWidget(self.task_page)
 
         self.pages.addWidget(self.knowledge_page)
+
+        # Day 5: Register Asset Management page
+        self.pages.addWidget(self.asset_page)
 
         # Navigation signals
         self.task_button.clicked.connect(
@@ -87,6 +105,13 @@ class MainWindow(QMainWindow):
         self.knowledge_button.clicked.connect(
             lambda: self.pages.setCurrentWidget(
                 self.knowledge_page
+            )
+        )
+
+        # Day 5: Connect Asset Management navigation
+        self.asset_button.clicked.connect(
+            lambda: self.pages.setCurrentWidget(
+                self.asset_page
             )
         )
 

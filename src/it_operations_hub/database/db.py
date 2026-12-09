@@ -1,5 +1,6 @@
 import sqlite3
 from pathlib import Path
+from contextlib import closing
 
 # Store application data outside the source code folder
 DATA_DIR = Path.home() / ".it_operations_personal_hub"
@@ -20,7 +21,7 @@ def get_connection():
 def initialize_database():
     """Create the application's tables if they do not exist."""
 
-    with get_connection() as connection:
+    with closing(get_connection()) as connection, connection:
 
         # Task management table
         connection.execute("""
@@ -42,6 +43,29 @@ def initialize_database():
                 title TEXT NOT NULL,
                 category TEXT NOT NULL,
                 content TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        # IT asset management table
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS assets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                asset_tag TEXT NOT NULL UNIQUE,
+                device_type TEXT NOT NULL,
+                model TEXT NOT NULL,
+                serial_number TEXT,
+                assigned_to TEXT,
+                status TEXT NOT NULL DEFAULT 'Available'
+                    CHECK (status IN (
+                        'Available',
+                        'Assigned',
+                        'Returned',
+                        'Refurbishing',
+                        'Retired'
+                    )),
+                notes TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
